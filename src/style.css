@@ -139,6 +139,17 @@ footer {
   background: linear-gradient(90deg, transparent, #090721c9, transparent);
   padding: 6px;
 }
+.title-links {
+  position: absolute;
+  left: 30px;
+  top: 26px;
+}
+.about a, .about b {
+  color: #ffd47d;
+}
+.about p {
+  line-height: 1.45;
+}
 .corner {
   position: absolute;
   right: 30px;

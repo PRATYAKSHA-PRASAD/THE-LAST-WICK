@@ -5,7 +5,7 @@
 
 **Festival** — Diwali, the Festival of Lights<br>
 **Solo developer** — Pratyaksha Prasad, IIT Patna<br>
-**Platform** — Desktop and landscape mobile browsers
+**Platform** — Desktop and landscape mobile browsers, with optional installation as a Progressive Web App
 
 ![Flicker over the lake on Diwali night](docs/title.jpg)
 
@@ -41,6 +41,13 @@ The player creates the celebration one stroke at a time. A yellow arc drawn to c
 5. **Try again** preserves the layout and drawing. A faint trail marks the failed flight. **Undo** or **Z** reverses an edit, **Erase** refunds one stroke, and **Reset** clears the drawing. **Shuffle** replaces the current puzzle and clears the attempt.
 6. **Guide** reveals a tested route. Trace the dotted paths in matching colours. **Instructions** and **Settings** sit together throughout play. Opening either pauses the flight and clock. **Esc** opens settings or closes the current panel.
 
+### Install, navigate and exit
+
+- Open the [live game](https://pratyaksha-prasad.github.io/the-last-wick/) online. Choose **Install game** on the title screen. Supported browsers offer an installation prompt. On iPhone and iPad, open the game in Safari and use **Share → Add to Home Screen**.
+- The production site saves its assets for offline play using a service worker. Allow the first download to finish before going offline. Clearing site data can remove cached files and saved progress.
+- Starting a journey or practice requests fullscreen where supported. Use the browser’s fullscreen control or Esc to leave fullscreen. The left and right arrow keys change difficulty on the title screen and cycle through available powders while drawing. Flicker moves automatically.
+- **Credits** on the title screen lists the developer, soundtrack attribution and licence.
+
 ### Settings and progress
 
 | Control | What changes |
@@ -48,7 +55,7 @@ The player creates the celebration one stroke at a time. A yellow arc drawn to c
 | Music | Toggles the looping background track. |
 | Sound effects | Toggles clicks, drawing sounds, spark pickups, victory bells and the falling tone when Flicker goes out. |
 | Motion | Toggles camera movement, fades and floating particles. The physics and moving obstacles stay active. |
-| Exit game | Stops play and sound. Close the tab or return to the title. Completed lamps stay saved on this device. |
+| Exit game | Stops play and sound, then requests that the browser close the game tab. If the browser keeps it open, close it manually or return to the title. |
 
 ### Six Rangoli powders
 
@@ -161,6 +168,9 @@ The game runs in a single browser tab. A Phaser scene coordinates four steps.
 | File | Responsibility |
 | --- | --- |
 | [src/main.ts](src/main.ts) | Phaser 3 scene, input mapping to a 1280 × 720 stage, inventory, undo history, title, transitions, progress and audio |
+| [src/browser.ts](src/browser.ts) | Install prompt, service worker registration, fullscreen and tab exit |
+| [public/app.webmanifest](public/app.webmanifest) | Installed app identity, orientation and icons drawn from the game’s flame character |
+| [build-offline.mjs](build-offline.mjs) and [worker.js](worker.js) | Generate a versioned asset list and cache the production build for offline play |
 | [src/campaign.ts](src/campaign.ts) | Stage order, modifiers, moving hazards and wind zones |
 | [src/story.ts](src/story.ts) | Narrative, districts, special terrain and fixed practice lessons |
 | [src/routes.ts](src/routes.ts) | Seeded route construction and powder paths |

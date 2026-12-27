@@ -1,4 +1,5 @@
 import { perDistrict, total, stages, puzzleHint } from "./campaign";
+import { expandGame, installed, leaveGame, requestInstall } from "./browser";
 import { districts, last } from "./story";
 import { modes } from "./routes";
 import { pattern } from "./pattern";
@@ -84,6 +85,7 @@ let mode: Mode = "home",
   book: Stroke[][] = [],
   active: Stroke | undefined;
 let instructions = false, exited = false;
+let titlePanel: "credits" | "install" | undefined;
 let pause = false,
   guide = false,
   elapsed = 0,
@@ -207,7 +209,10 @@ function render() {
   let html = "";
   if (mode === "home") {
     html =
-      '<aside class="corner">' +
+      '<aside class="title-links">' +
+      (installed() ? "" : btn("install", "Install game")) +
+      btn("credits", "Credits") +
+      '</aside><aside class="corner">' +
       btn("instructions", "View instructions", "on") +
       btn("pause", "Settings") +
       btn("exit", "Exit game") +
@@ -414,9 +419,22 @@ function render() {
       (mode === "run" ? btn("retry", "Edit path") : "") +
       btn("instructions", "View instructions") +
       (mode === "home" ? "" : btn("exit", "Exit game")) +
-      '</p><div style="font-size:16px">Music · <a style="color:inherit" target="_blank" rel="noopener" href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037">Carefree by Kevin MacLeod</a> · <a style="color:inherit" target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></article>';
+      "</p></article>";
+  if (titlePanel === "credits")
+    html = `<article class="about"><small>THE LAST WICK</small><h2>Credits</h2>
+      <p>Game design and development<br>Pratyaksha Prasad · IIT Patna</p>
+      <p>Music<br><a target="_blank" rel="noopener" href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037">Carefree by Kevin MacLeod</a><br>
+      <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a></p>
+      <p><a href="https://github.com/PRATYAKSHA-PRASAD/the-last-wick#credits-and-external-references" target="_blank" rel="noopener">Full credits and licences</a></p>
+      ${btn("dismiss", "Back to title", "gold")}</article>`;
+  if (titlePanel === "install")
+    html = `<article class="about"><small>THE LAST WICK</small><h2>Install game</h2>
+      <p><b>Chrome or Edge</b><br>Open the browser menu and choose Install app or Install this site as an app, if offered.</p>
+      <p><b>iPhone or iPad</b><br>Open in Safari. Tap Share, then Add to Home Screen.</p>
+      <p>Stay online for the first load so the game can save its files for offline play.</p>
+      ${btn("dismiss", "Back to title", "gold")}</article>`;
   if (instructions) html = instructionsPanel();
-  if (exited) html = '<article><small>THE LAST WICK</small><h2>Game closed</h2><p>Completed lamps are saved on this device. You can close this tab.</p>' + btn("return", "Return to title", "gold") + "</article>";
+  if (exited) html = '<article><small>THE LAST WICK</small><h2>Game ended</h2><p>Completed lamps are saved on this device. Your browser kept this tab open. Close it with Ctrl+W, ⌘W or the tab’s close button.</p>' + btn("return", "Return to title", "gold") + "</article>";
   ui.innerHTML = html;
   ui.querySelectorAll("button").forEach((b) => {
     b.onclick = () => act(b.dataset.act!);
@@ -452,6 +470,18 @@ function remember() {
 }
 function act(a: string) {
   active = undefined;
+  if (a === "install" || a === "credits") {
+    if (a === "install" && requestInstall()) return;
+    titlePanel = a;
+    render();
+    return;
+  }
+  if (a === "dismiss") {
+    titlePanel = undefined;
+    render();
+    return;
+  }
+  if (a === "begin" || a === "new" || a === "practice") expandGame();
   if (a === "exit") {
     save();
     song.pause();
@@ -459,6 +489,7 @@ function act(a: string) {
     exited = true;
     pause = true;
     render();
+    leaveGame();
     return;
   }
   if (a === "return") {
@@ -565,13 +596,29 @@ function fit() {
 fit();
 window.onresize = fit;
 window.onkeydown = (e) => {
-  if (e.repeat || exited) return;
+  if (e.repeat || exited || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (titlePanel) {
+    if (e.key === "Escape") act("dismiss");
+    return;
+  }
   if (instructions) {
     if (e.key === "Escape") act("back");
     return;
   }
   if (e.key === "Escape") act("pause");
   if (pause) return;
+  if (!active && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    const direction = e.key === "ArrowRight" ? 1 : -1;
+    if (mode === "home") act("mode" + ((difficulty + direction + modes.length) % modes.length));
+    if (mode === "edit") {
+      const choices = levels[chapterIndex].stock.flatMap((amount, i) => amount ? [i] : []);
+      const index = choices.indexOf(powder);
+      const next = index < 0 ? (direction > 0 ? 0 : choices.length - 1)
+        : (index + direction + choices.length) % choices.length;
+      act(String(choices[next]));
+    }
+    return;
+  }
   if (e.code === "Space") {
     e.preventDefault();
     if (mode === "edit") act("play");
