@@ -399,10 +399,14 @@ function render() {
       '<article class="settings"><small>THE LAST WICK</small><h2>' +
       (mode === "home" ? "Settings" : "Paused") +
       "</h2>" +
-      ["Music", "Effects", "Motion"]
-        .map((n, j) =>
-          '<div class="setting">' + btn(n, n + ([music, sfx, motion][j] ? " · On" : " · Off")) +
-          ["Background music", "Clicks, drawing, sparks, wins and losses", "Camera movement, fades and floating particles"][j] + "</div>",
+      ([
+        ["Sound", "Music", "Music", music, "Plays the background music"],
+        ["", "Effects", "Sound effects", sfx, "Plays sounds for clicks, drawing, sparks, wins and losses"],
+        ["Visuals", "Motion", "Motion", motion, "Animates the camera, fades and floating particles"],
+      ] as const).map(([group, action, label, enabled, description]) =>
+          (group ? '<h3>' + group + '</h3>' : '') +
+          '<div class="setting">' + btn(action, label + (enabled ? " · On" : " · Off")) +
+          '<span>' + description + '</span></div>',
         )
         .join("") +
       "<p>" +

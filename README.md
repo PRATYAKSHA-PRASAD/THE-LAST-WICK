@@ -46,7 +46,7 @@ The player creates the celebration one stroke at a time. A yellow arc drawn to c
 | Control | What changes |
 | --- | --- |
 | Music | Toggles the looping background track. |
-| Effects | Toggles clicks, drawing sounds, spark pickups, victory bells and the falling tone when Flicker goes out. |
+| Sound effects | Toggles clicks, drawing sounds, spark pickups, victory bells and the falling tone when Flicker goes out. |
 | Motion | Toggles camera movement, fades and floating particles. The physics and moving obstacles stay active. |
 | Exit game | Stops play and sound. Close the tab or return to the title. Completed lamps stay saved on this device. |
 

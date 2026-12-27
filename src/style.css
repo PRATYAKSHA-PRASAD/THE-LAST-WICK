@@ -475,7 +475,15 @@ article.settings {
   width: 830px;
   padding: 34px;
 }
+.settings h3 {
+  margin: 16px 6px 4px;
+  text-align: left;
+  color: #ffd077;
+  font: 600 17px Cinzel;
+  letter-spacing: 3px;
+}
 .setting {
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -483,7 +491,7 @@ article.settings {
   border-bottom: 1px solid #ffc47730;
 }
 .setting button {
-  min-width: 195px;
+  min-width: 253px;
 }
 .settings p button {
   font-size: 16px;
