@@ -62,7 +62,7 @@ function instruction() {
 const freshSeed = () => Math.floor(Math.random() * 0xffffffff);
 let stage = 0;
 let seed = freshSeed(),
-  difficulty = 1,
+  difficulty = 0,
   attempts = 0,
   assisted = false;
 let trail: Point[] = [],
@@ -121,7 +121,7 @@ try {
   if (data) {
     ({ book, music, sfx, motion } = data);
     seed = data.seed ?? seed;
-    difficulty = data.difficulty ?? 1;
+    difficulty = data.difficulty ?? 0;
     scores = data.scores ?? [];
   }
 } catch {}
@@ -281,7 +281,12 @@ function render() {
         "</nav>";
     } else html += "<nav>" + btn("retry", "↶ &nbsp; Try again") + "</nav>";
   } else if (mode === "end") {
-    if (elapsed >= 3)
+    if (elapsed >= 3 && book.length === perDistrict)
+      html =
+        '<section class="final">Your Rangoli so far<div>' +
+        btn("next", "Continue to stage 5", "gold") +
+        "</div></section>";
+    else if (elapsed >= 3)
       html =
         '<section class="final">You drew a path for one little flame.<br>You left a world full of light.<div>' +
         "<small>" +
@@ -337,6 +342,9 @@ function render() {
           : "Try again",
         "gold",
       ) +
+      (won && !training() && stage === perDistrict - 1
+        ? btn("preview", "View your Rangoli so far")
+        : "") +
       (won ? "" : btn("help", "Show guide")) +
       "</article>";
   }
@@ -429,6 +437,7 @@ function act(a: string) {
     stage = 0;
     change("story");
   }
+  if (a === "preview") change("end");
   if (a === "begin" || a === "next" || a === "replay") {
     if (book.length === total) {
       design = pattern(book);
@@ -728,12 +737,12 @@ class Night extends Phaser.Scene {
       } else if (mode === "end") {
         if (elapsed < 1) {
           c.save();
-          if (levels[last].mirrored) {
+          if (levels[chapterIndex].mirrored) {
             c.translate(1280, 0);
             c.scale(-1, 1);
           }
           c.globalAlpha = 1 - elapsed;
-          art.world(last, [], t, false, true);
+          art.world(chapterIndex, [], t, false, true);
           c.restore();
         }
         art.finale(book, elapsed, design);
