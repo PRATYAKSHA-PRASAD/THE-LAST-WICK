@@ -177,10 +177,11 @@ function instructionsPanel() {
       <div>${powders}</div>
     </div>
     <div class="shortcuts">Space · Play or retry &nbsp; ✦ &nbsp; Z · Undo &nbsp; ✦ &nbsp; Esc · Pause or go back</div>
-    ${btn("back", pause ? "Back to settings" : "Back to title", "gold")}
-    ${pause ? "" : btn("practice", "Start practice")}
+    ${btn("back", pause ? "Back to settings" : mode === "home" ? "Back to title" : "Resume", "gold")}
+    ${!pause && mode === "home" ? btn("practice", "Start practice") : ""}
   </article>`;
 }
+const helpMenu = () => btn("instructions", "Instructions") + btn("pause", "Settings");
 const head = () =>
   "<header><div><small>" +
   (training()
@@ -199,7 +200,7 @@ const head = () =>
     ? (training() ? btn("home", "Leave") : btn("shuffle", "Shuffle")) +
       btn("hint", guide ? "Hide guide" : "✧ Guide", guide ? "on" : "")
     : "") +
-  btn("pause", "Pause") +
+  helpMenu() +
   "</aside></header>";
 function render() {
   const l = levels[chapterIndex];
@@ -391,6 +392,8 @@ function render() {
       (won ? "" : btn("help", "Show guide")) +
       "</article>";
   }
+  if (mode !== "home" && mode !== "edit" && mode !== "run")
+    html += '<aside class="corner">' + helpMenu() + "</aside>";
   if (pause)
     html =
       '<article class="settings"><small>THE LAST WICK</small><h2>' +
@@ -412,8 +415,6 @@ function render() {
   if (exited) html = '<article><small>THE LAST WICK</small><h2>Game closed</h2><p>Completed lamps are saved on this device. You can close this tab.</p>' + btn("return", "Return to title", "gold") + "</article>";
   ui.innerHTML = html;
   ui.querySelectorAll("button").forEach((b) => {
-    if (b.classList.contains("circle"))
-      b.setAttribute("aria-label", mode === "home" ? "Settings" : "Pause");
     b.onclick = () => act(b.dataset.act!);
   });
 }
@@ -593,7 +594,7 @@ function pos(e: PointerEvent) {
 main.onpointerdown = (e) => {
   if (
     mode !== "edit" ||
-    pause ||
+    pause || instructions ||
     e.button !== 0 ||
     active ||
     (e.target as Element).closest("button,nav")
@@ -690,7 +691,7 @@ class Night extends Phaser.Scene {
       const now = performance.now(),
         realSeconds = (now - previousFrame) / 1000;
       previousFrame = now;
-      if (pause) return;
+      if (pause || instructions) return;
       const delta =
         Math.min(0.15, ms / 1000) *
         (mode === "run" && difficulty === 0 ? 0.75 : 1);
@@ -747,12 +748,12 @@ class Night extends Phaser.Scene {
       if (
         mode === "win" &&
         elapsed > 1.4 &&
-        ((!training() && stage === total - 1) || !ui.children.length)
+        ((!training() && stage === total - 1) || !ui.querySelector("article"))
       ) {
         if (!training() && stage === total - 1) change("end");
         else render();
       }
-      if (mode === "end" && elapsed >= 3 && !ui.children.length) {
+      if (mode === "end" && elapsed >= 3 && !ui.querySelector(".final")) {
         render();
         lightChime(true);
       }

@@ -520,6 +520,11 @@ article.manual {
   font-size: 17px;
   color: #ffdc9a;
 }
+header aside {
+  gap: 7px;
+}
 header aside button {
-  padding: 13px 14px;
+  padding: 15px 9px;
+  font-size: 15px;
+  letter-spacing: 0;
 }
