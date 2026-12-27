@@ -25,11 +25,13 @@ Lighting diyas and making Rangoli are the two actions at the heart of this game.
 ## How to play
 
 1. Choose **Relaxed** for slower travel, wider targets, more powder and no thorns. **Adventure** adds obstacles. **Expert** tightens margins, strengthens gusts and adds more turns to the flying sections. Relaxed disables the flight clock.
-2. Choose **Practice** to learn with three fixed puzzles or **Begin journey** for the story. Practice leaves story progress intact.
+2. Open **View instructions** on the title screen or choose **Practice**. Three lessons teach all six powders, including how to restore fading light with a vine and cut through a shadow with a portal. Practice leaves story progress intact.
 3. Select a powder and drag on the scene using the mouse or a finger in landscape. Plan as long as you need. The bar under each powder measures what remains.
 4. Press **Play** or **Space**. Flicker moves automatically. Collect the gold flowers, avoid pink thorns and reach the brass diya. Watch the light meter under the spark counter. Travel drains it and rain accelerates that loss.
 5. **Try again** preserves the layout and drawing. A faint trail marks the failed flight. **Undo** or **Z** reverses an edit, **Erase** refunds one stroke, and **Reset** clears the drawing. **Shuffle** replaces the current puzzle and clears the attempt.
-6. **Guide** shows a tested route. Trace the dotted paths in matching colours. **Esc** pauses and opens settings.
+6. **Guide** shows a tested route. Trace the dotted paths in matching colours. **Pause** or **Esc** opens settings. Music controls the soundtrack, Effects controls gameplay sounds, and Motion controls camera movement, fades and floating particles. **Exit game** stops play and audio. Completed lamps stay saved on this device.
+
+![In-game instructions and the six powder colours](docs/instructions.jpg)
 
 | Powder | Power | Drawing tip |
 | --- | --- | --- |

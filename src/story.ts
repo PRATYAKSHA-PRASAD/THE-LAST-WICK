@@ -151,6 +151,8 @@ export function lesson(index: number, map: Layout) {
         [1, 595, 505, 595, 439],
         [2, 653, 317, 1020, 301],
         [3, 670, 183, 965, 183],
+        [4, 532, 346, 532, 495],
+        [5, 1017, 310, 1102, 310],
       ],
     ],
   ][index - 6];
@@ -166,9 +168,14 @@ export function lesson(index: number, map: Layout) {
   map.stock = [
     [410, 165, 0, 0],
     [0, 0, 810, 460],
-    [345, 135, 455, 330],
+    [365, 145, 470, 350, 215, 150],
   ][index - 6];
-  map.name = ["Bridges & lift", "Wind & rain", "Putting it together"][
+  map.drain = index === 8 ? 0.111 : 0.055;
+  if (index === 8) {
+    map.bowl = map.guide[4].p[0];
+    map.curtains = [1060];
+  }
+  map.name = ["Bridges & lift", "Wind & rain", "Vines & portals"][
     index - 6
   ];
   map.reverse = false;

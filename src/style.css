@@ -470,3 +470,56 @@ header small {
   border-radius: 0 0 14px 14px;
   border-top: 2px solid var(--ink);
 }
+
+article.settings {
+  width: 830px;
+  padding: 34px;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 19px;
+  border-bottom: 1px solid #ffc47730;
+}
+.setting button {
+  min-width: 195px;
+}
+.settings p button {
+  font-size: 16px;
+  padding: 14px 17px;
+}
+article.manual {
+  width: 1160px;
+  padding: 25px 40px;
+}
+.manual h2 {
+  margin: 6px 0 0;
+  font-size: 32px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 42px;
+  text-align: left;
+  font-size: 19px;
+  line-height: 1.32;
+}
+.columns b {
+  display: block;
+  margin: 12px 0 2px;
+  color: #ffd47d;
+  font: 600 18px Cinzel;
+}
+.columns > div + div {
+  border-left: 1px solid #ffc47740;
+  padding-left: 34px;
+}
+.shortcuts {
+  margin: 17px 0 6px;
+  font-size: 17px;
+  color: #ffdc9a;
+}
+header aside button {
+  padding: 13px 14px;
+}

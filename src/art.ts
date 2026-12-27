@@ -239,7 +239,7 @@ export function paint(c: CanvasRenderingContext2D) {
         if (y < h) line([x, y - 19, x, y], "#a1e5ff9c", 1.5);
         else if (y < h + 40) dot(x, h - 5, 2, "#ffffff");
       }
-    if (guide) for (const path of paths) powder(path, t, true);
+    if (guide) for (const path of paths) if (path.k !== 5) powder(path, t, true);
     lines.forEach((s) => powder(s, t));
     const { bowl, curtains } = levels[i];
     if (bowl) {
@@ -277,6 +277,8 @@ export function paint(c: CanvasRenderingContext2D) {
       }
       for (const g of gaps) glow(x, g, 50, "#af62ff");
     }
+    // Keep the portal guide visible across the opaque shadow.
+    if (guide) for (const path of paths) if (path.k === 5) powder(path, t, true);
     for (const obstacle of hazards) {
       const { x, y } = thornPosition(obstacle, swing ?? 0, flightTime);
       if (swing)

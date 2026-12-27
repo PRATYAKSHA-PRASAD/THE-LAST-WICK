@@ -150,7 +150,7 @@ export function step(i: number, body: Body, lines: Stroke[]) {
     }
     if (body.energy <= 0)
       return body.soaked
-        ? "Rain drained the flame. Cover both showers with white."
+        ? "Rain drained the flame. Cover the full width of the rain with white."
         : bowl && !body.fed
           ? "Flicker faded. Connect the green bowl to your route with a vine."
           : "Flicker ran out of light. Try a shorter route.";

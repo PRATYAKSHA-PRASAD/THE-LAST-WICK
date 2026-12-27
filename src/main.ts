@@ -34,6 +34,12 @@ const tips = [
 ];
 function instruction() {
   const map = levels[chapterIndex];
+  if (chapterIndex === 6)
+    return "Draw at your own pace. After Play, Flicker moves automatically and loses light every second.";
+  if (chapterIndex === 7)
+    return "Rain drains light faster. Cover the shower with white. Timed stages count down only after Play.";
+  if (chapterIndex === 8)
+    return "Use all six colours. Link the green bowl to the path for light. Cut the shadow with violet.";
   if (!training() && stage % perDistrict !== 0) {
     const hint = puzzleHint(map);
     return (
@@ -47,12 +53,10 @@ function instruction() {
     return "Lift off twice. Draw a green vine from the bowl to your landing.";
   if (chapterIndex === 4)
     return "Ride blue through the sparks. Cut both shadow curtains with violet.";
-  if (chapterIndex === 0 || chapterIndex === 6)
+  if (chapterIndex === 0)
     return map.reverse
       ? "Lift off with red first, then bend your bridge through the gold spark."
       : "Curve your bridge through the gold spark, then lift off with red.";
-  if (chapterIndex === 7)
-    return "Ride a blue current. Cover the entire shower with white.";
   if (chapterIndex === 2)
     return "Weave a blue current through the sparks. Shield both showers with white.";
   return map.reverse
@@ -79,6 +83,7 @@ let mode: Mode = "home",
   lines: Stroke[] = [],
   book: Stroke[][] = [],
   active: Stroke | undefined;
+let instructions = false, exited = false;
 let pause = false,
   guide = false,
   elapsed = 0,
@@ -94,19 +99,28 @@ const song = new Audio("./carefree.mp3");
 song.loop = true;
 song.volume = 1;
 let audio: AudioContext | undefined;
-function sound(hz = 660, d = 0.24) {
+function sound(hz = 660, d = 0.24, end = hz * 1.48, delay = 0, gain = 0.18) {
   if (!sfx || !audio) return;
   const o = audio.createOscillator(),
     g = audio.createGain(),
-    t = audio.currentTime;
+    t = audio.currentTime + delay;
   o.frequency.value = hz;
-  o.frequency.exponentialRampToValueAtTime(hz * 1.48, t + d);
-  g.gain.setValueAtTime(0.06, t);
+  o.frequency.exponentialRampToValueAtTime(end, t + d);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(gain * 0.32, t + d * 0.35);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
   o.connect(g);
   g.connect(audio.destination);
   o.start();
   o.stop(t + d);
+}
+function lightChime(finale = false) {
+  const bells = finale ? [392, 588, 784, 980, 1176, 1568] : [523, 785, 1046];
+  bells.forEach((hz, i) => {
+    sound(hz, finale ? 1.9 : 1.05, hz, i * 0.13, 0.22);
+    sound(hz * 2.01, 0.42, hz * 2, i * 0.13, 0.05);
+  });
 }
 function save() {
   try {
@@ -140,6 +154,33 @@ const btn = (action: string, name: string, style = "") =>
   '">' +
   name +
   "</button>";
+function instructionsPanel() {
+  const powders = labels.map((name, i) =>
+    '<div><b style="color:' + colors[i] + '">' +
+    ["Yellow", "Red", "Blue", "White", "Green", "Violet"][i] +
+    " · " + name + "</b>" + tips[i] + "</div>",
+  ).join("");
+  return `<article class="manual">
+    <small>THE LAST WICK &nbsp; ✦ &nbsp; HOW TO PLAY</small>
+    <h2>Carry the flame to the next diya</h2>
+    <div class="columns">
+      <div>
+        <b>1 &nbsp; Draw first</b>
+        Pick a powder and drag with a finger or mouse. Each bar shows how much remains. Guide reveals a route to trace.
+        <b>2 &nbsp; Press Play</b>
+        Flicker moves on its own. Pass through every gold spark and reach the unlit lamp. Watch for gusts and avoid pink thorns.
+        <b>3 &nbsp; Watch your light</b>
+        Planning costs nothing. Light drains during flight, faster in rain. At zero, Flicker goes out. Some Adventure and Expert stages also have a countdown. Beat it before time runs out.
+        <b>4 &nbsp; Try another route</b>
+        Retry refills light and keeps your lines. Undo or erase to recover powder. Reset clears the drawing. Shuffle replaces the route.
+      </div>
+      <div>${powders}</div>
+    </div>
+    <div class="shortcuts">Space · Play or retry &nbsp; ✦ &nbsp; Z · Undo &nbsp; ✦ &nbsp; Esc · Pause or go back</div>
+    ${btn("back", pause ? "Back to settings" : "Back to title", "gold")}
+    ${pause ? "" : btn("practice", "Start practice")}
+  </article>`;
+}
 const head = () =>
   "<header><div><small>" +
   (training()
@@ -158,7 +199,7 @@ const head = () =>
     ? (training() ? btn("home", "Leave") : btn("shuffle", "Shuffle")) +
       btn("hint", guide ? "Hide guide" : "✧ Guide", guide ? "on" : "")
     : "") +
-  btn("pause", "Ⅱ", "circle") +
+  btn("pause", "Pause") +
   "</aside></header>";
 function render() {
   const l = levels[chapterIndex];
@@ -166,7 +207,9 @@ function render() {
   if (mode === "home") {
     html =
       '<aside class="corner">' +
-      btn("pause", "⚙", "circle") +
+      btn("instructions", "View instructions", "on") +
+      btn("pause", "Settings") +
+      btn("exit", "Exit game") +
       '</aside><section class="title"><div class="orn">✦</div><h1>THE LAST WICK</h1><div class="sub">A World Drawn in Light</div></section><section class="start">' +
       btn(
         "begin",
@@ -220,13 +263,11 @@ function render() {
       (training() ? "" : flame.hits) +
       "</span>" +
       (training() ? "" : " / " + l.stars.length) +
-      (training() ? " · Practice" : " sparks") +
+      (training() ? "Light <span id='lightValue'>100%</span>" : " sparks") +
       "</div>" +
-      (training()
-        ? ""
-        : '<div class="energy"><span id="fuel" style="width:' +
+      '<div class="energy"><span id="fuel" style="width:' +
           Math.max(0, flame.energy) +
-          '%"></span></div>') +
+          '%"></span></div>' +
       (l.limit
         ? '<div class="timer" id="timer">◷ ' +
           Math.max(0, l.limit - flame.time).toFixed(1) +
@@ -259,15 +300,15 @@ function render() {
       });
       html +=
         '<div class="tips">' +
-        (guide
+        (training()
+          ? tips[powder] + (guide ? " Trace each colour, then press Play." : " Draw first, then press Play.")
+          : guide
           ? "Trace the dots in matching colours. Draw from " +
             (l.mirrored ? "right to left." : "left to right.")
           : (powder === 0
               ? "Join the ledges with yellow. "
               : tips[powder] + " ") +
-            (training()
-              ? "Draw first, then press Play."
-              : difficulty
+            (difficulty
                 ? "Collect all gold sparks. Avoid pink thorns."
                 : "Collect every gold spark.")) +
         "</div><nav>" +
@@ -317,7 +358,9 @@ function render() {
         ? training()
           ? chapterIndex === 8
             ? "You are ready for the city."
-            : "The next lesson is waiting."
+            : chapterIndex === 6
+              ? "Light fades only during flight. If it runs out, retry with a full flame and your drawing intact."
+              : "Next, use all six powders. Draw a green vine from the bowl to your path, then open the shadow with violet."
           : stage % 4 === 3
             ? districts[chapterIndex].win
             : "Next up · " +
@@ -350,19 +393,23 @@ function render() {
   }
   if (pause)
     html =
-      "<article><small>THE LAST WICK</small><h2>" +
+      '<article class="settings"><small>THE LAST WICK</small><h2>' +
       (mode === "home" ? "Settings" : "Paused") +
       "</h2>" +
       ["Music", "Effects", "Motion"]
         .map((n, j) =>
-          btn(n, n + ([music, sfx, motion][j] ? " · On" : " · Off")),
+          '<div class="setting">' + btn(n, n + ([music, sfx, motion][j] ? " · On" : " · Off")) +
+          ["Background music", "Clicks, drawing, sparks, wins and losses", "Camera movement, fades and floating particles"][j] + "</div>",
         )
         .join("") +
       "<p>" +
       btn("pause", mode === "home" ? "Done" : "Resume", "gold") +
       (mode === "run" ? btn("retry", "Edit path") : "") +
-      (mode === "home" ? "" : btn("home", "Title screen")) +
+      btn("instructions", "View instructions") +
+      (mode === "home" ? "" : btn("exit", "Exit game")) +
       '</p><div style="font-size:16px">Music · <a style="color:inherit" target="_blank" rel="noopener" href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037">Carefree by Kevin MacLeod</a> · <a style="color:inherit" target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></article>';
+  if (instructions) html = instructionsPanel();
+  if (exited) html = '<article><small>THE LAST WICK</small><h2>Game closed</h2><p>Completed lamps are saved on this device. You can close this tab.</p>' + btn("return", "Return to title", "gold") + "</article>";
   ui.innerHTML = html;
   ui.querySelectorAll("button").forEach((b) => {
     if (b.classList.contains("circle"))
@@ -400,10 +447,27 @@ function remember() {
 }
 function act(a: string) {
   active = undefined;
+  if (a === "exit") {
+    save();
+    song.pause();
+    void audio?.suspend();
+    exited = true;
+    pause = true;
+    render();
+    return;
+  }
+  if (a === "return") {
+    exited = false;
+    change("home");
+  }
   if (window.AudioContext) audio ??= new AudioContext();
+  if (audio?.state === "suspended") void audio.resume();
+  if (a === "instructions") instructions = true;
+  if (a === "back") instructions = false;
   if (a === "Music") music = !music;
   if (a === "Effects") sfx = !sfx;
   if (a === "Motion") motion = !motion;
+  if (["Music", "Effects", "Motion"].includes(a)) save();
   if (music && song.paused) song.play().catch(() => {});
   if (!music) song.pause();
   sound();
@@ -416,7 +480,10 @@ function act(a: string) {
     difficulty = Number(a.slice(-1));
     save();
   }
-  if (a === "practice") chapter(6);
+  if (a === "practice") {
+    instructions = false;
+    chapter(6);
+  }
   if (a === "enter") chapter(chapterIndex);
   if (a === "next" && training()) {
     if (chapterIndex === 8) change("home");
@@ -493,7 +560,11 @@ function fit() {
 fit();
 window.onresize = fit;
 window.onkeydown = (e) => {
-  if (e.repeat) return;
+  if (e.repeat || exited) return;
+  if (instructions) {
+    if (e.key === "Escape") act("back");
+    return;
+  }
   if (e.key === "Escape") act("pause");
   if (pause) return;
   if (e.code === "Space") {
@@ -634,6 +705,8 @@ class Night extends Phaser.Scene {
           const result = step(chapterIndex, flame, lines);
           const bar = document.getElementById("fuel");
           if (bar) {
+            const value = document.getElementById("lightValue");
+            if (value) value.textContent = Math.max(0, Math.ceil(flame.energy)) + "%";
             bar.style.width = Math.max(0, flame.energy) + "%";
             bar.style.background =
               flame.energy < 25 ? "#ff5149" : flame.fed ? "#78ffd9" : "#ffd16c";
@@ -657,13 +730,14 @@ class Night extends Phaser.Scene {
                 design = pattern(book);
                 save();
               }
-              sound(830, 1);
+              lightChime();
               change("win");
             } else {
               message = result;
               trail = flight;
               miss = flame.miss;
-              sound(134, 0.65);
+              sound(440, 0.36, 225, 0, 0.21);
+              sound(220, 0.8, 74, 0.23, 0.26);
               change("lost");
             }
             break;
@@ -680,7 +754,7 @@ class Night extends Phaser.Scene {
       }
       if (mode === "end" && elapsed >= 3 && !ui.children.length) {
         render();
-        sound(1160, 1);
+        lightChime(true);
       }
       const n =
         mode === "home"

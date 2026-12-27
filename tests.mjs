@@ -69,6 +69,10 @@ assert.equal(styles.size, 4);
 
 for (let i = 6; i < 9; i++)
   assert.equal(simulate(i, generate(i, 0, 0).guide).result, "lit");
+const lesson = generate(8, 0, 0);
+assert.equal(simulate(8, sampledPath(lesson.guide)).result, "lit");
+for (let k = 0; k < 6; k++)
+  assert.notEqual(simulate(8, lesson.guide.filter(s => s.k !== k)).result, "lit");
 
 // Former Expert failure caused by rounding a thermal near a stepwell ledge.
 const regression = generate(3, 150923527, 2, 3);
