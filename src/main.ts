@@ -93,6 +93,7 @@ let pause = false,
   clock = 0,
   message = "",
   music = true,
+  muted = false,
   sfx = true,
   motion = true;
 const training = () => chapterIndex >= 6;
@@ -101,8 +102,9 @@ const song = new Audio("./carefree.mp3");
 song.loop = true;
 song.volume = 1;
 let audio: AudioContext | undefined;
+let effectsBus: GainNode | undefined;
 function sound(hz = 660, d = 0.24, end = hz * 1.48, delay = 0, gain = 0.18) {
-  if (!sfx || !audio) return;
+  if (muted || !sfx || !audio || !effectsBus) return;
   const o = audio.createOscillator(),
     g = audio.createGain(),
     t = audio.currentTime + delay;
@@ -113,7 +115,7 @@ function sound(hz = 660, d = 0.24, end = hz * 1.48, delay = 0, gain = 0.18) {
   g.gain.exponentialRampToValueAtTime(gain * 0.32, t + d * 0.35);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
   o.connect(g);
-  g.connect(audio.destination);
+  g.connect(effectsBus);
   o.start();
   o.stop(t + d);
 }
@@ -128,16 +130,20 @@ function save() {
   try {
     localStorage.setItem(
       "wick-city-v2",
-      JSON.stringify({ book, music, sfx, motion, seed, difficulty, scores }),
+      JSON.stringify({ book, seed, scores, music, muted, sfx, motion, difficulty }),
     );
   } catch {}
 }
 try {
   const data = JSON.parse(localStorage.getItem("wick-city-v2") || "null");
   if (data) {
-    ({ book, music, sfx, motion } = data);
-    seed = data.seed ?? seed;
+    music = data.music ?? true;
+    sfx = data.sfx ?? true;
+    motion = data.motion ?? true;
+    muted = data.muted ?? false;
     difficulty = data.difficulty ?? 0;
+    book = data.book ?? [];
+    seed = data.seed ?? seed;
     scores = data.scores ?? [];
   }
 } catch {}
@@ -183,7 +189,16 @@ function instructionsPanel() {
     ${!pause && mode === "home" ? btn("practice", "Start practice") : ""}
   </article>`;
 }
-const helpMenu = () => btn("instructions", "Instructions") + btn("pause", "Settings");
+function mediaControls() {
+  const icon = (action: string, label: string, path: string) =>
+    `<button class="media" data-act="${action}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${path}"/></svg></button>`;
+  const silent = muted || (!music && !sfx);
+  return icon("mute", silent ? "Unmute (M)" : "Mute all (M)",
+    "M3 9H7L12 5V19L7 15H3Z " + (silent ? "M15 9L21 15M21 9L15 15" : "M15 8Q19 12 15 16M18 5Q25 12 18 19")) +
+    icon("fullscreen", document.fullscreenElement ? "Leave fullscreen (F)" : "Fullscreen (F)",
+      document.fullscreenElement ? "M3 8H8V3M16 3V8H21M3 16H8V21M16 21V16H21" : "M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15");
+}
+const helpMenu = () => btn("instructions", "Instructions") + btn("pause", "Settings") + mediaControls();
 const head = () =>
   "<header><div><small>" +
   (training()
@@ -212,6 +227,7 @@ function render() {
       '<aside class="title-links">' +
       (installed() ? "" : btn("install", "Install game")) +
       btn("credits", "Credits") +
+      mediaControls() +
       '</aside><aside class="corner">' +
       btn("instructions", "View instructions", "on") +
       btn("pause", "Settings") +
@@ -414,7 +430,8 @@ function render() {
           '<span>' + description + '</span></div>',
         )
         .join("") +
-      "<p>" +
+      '<div class="media-row">' + mediaControls() +
+      (muted || (!music && !sfx) ? "All sound muted · Tap the speaker to unmute" : "M · Mute all &nbsp; &nbsp; F · Fullscreen") + "</div><p>" +
       btn("pause", mode === "home" ? "Done" : "Resume", "gold") +
       (mode === "run" ? btn("retry", "Edit path") : "") +
       btn("instructions", "View instructions") +
@@ -425,7 +442,7 @@ function render() {
       <p>Game design and development<br>Pratyaksha Prasad · IIT Patna</p>
       <p>Music<br><a target="_blank" rel="noopener" href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037">Carefree by Kevin MacLeod</a><br>
       <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a></p>
-      <p><a href="https://github.com/PRATYAKSHA-PRASAD/the-last-wick#credits-and-external-references" target="_blank" rel="noopener">Full credits and licences</a></p>
+      <p><a href="https://github.com/PRATYAKSHA-PRASAD/THE-LAST-WICK#credits-and-external-references" target="_blank" rel="noopener">Full credits and licences</a></p>
       ${btn("dismiss", "Back to title", "gold")}</article>`;
   if (titlePanel === "install")
     html = `<article class="about"><small>THE LAST WICK</small><h2>Install game</h2>
@@ -481,7 +498,11 @@ function act(a: string) {
     render();
     return;
   }
-  if (a === "begin" || a === "new" || a === "practice") expandGame();
+  if (a === "fullscreen") {
+    void expandGame(true);
+    return;
+  }
+  if (a === "begin" || a === "new" || a === "practice") void expandGame();
   if (a === "exit") {
     save();
     song.pause();
@@ -496,16 +517,29 @@ function act(a: string) {
     exited = false;
     change("home");
   }
-  if (window.AudioContext) audio ??= new AudioContext();
+  if (window.AudioContext && !audio) {
+    audio = new AudioContext();
+    effectsBus = audio.createGain();
+    effectsBus.connect(audio.destination);
+  }
   if (audio?.state === "suspended") void audio.resume();
   if (a === "instructions") instructions = true;
   if (a === "back") instructions = false;
   if (a === "Music") music = !music;
   if (a === "Effects") sfx = !sfx;
   if (a === "Motion") motion = !motion;
-  if (["Music", "Effects", "Motion"].includes(a)) save();
-  if (music && song.paused) song.play().catch(() => {});
-  if (!music) song.pause();
+  if (a === "mute") {
+    if (!music && !sfx) {
+      music = sfx = true;
+      muted = false;
+    } else muted = !muted;
+  }
+  if ((a === "Music" && music) || (a === "Effects" && sfx)) muted = false;
+  if (["mute", "Music", "Effects", "Motion"].includes(a)) save();
+  if (effectsBus) effectsBus.gain.value = muted || !sfx ? 0 : 1;
+  song.muted = muted || !music;
+  if (!song.muted && song.paused) song.play().catch(() => {});
+  if (song.muted) song.pause();
   sound();
   if (a === "pause") {
     pause = !pause;
@@ -595,8 +629,16 @@ function fit() {
 }
 fit();
 window.onresize = fit;
+document.addEventListener("fullscreenchange", () => {
+  fit();
+  if (!active) render();
+});
 window.onkeydown = (e) => {
   if (e.repeat || exited || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (!active && (e.code === "KeyM" || e.code === "KeyF")) {
+    act(e.code === "KeyM" ? "mute" : "fullscreen");
+    return;
+  }
   if (titlePanel) {
     if (e.key === "Escape") act("dismiss");
     return;

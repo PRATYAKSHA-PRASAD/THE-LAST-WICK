@@ -28,9 +28,22 @@ export function requestInstall() {
   return true;
 }
 
-export function expandGame() {
-  if (!document.fullscreenElement && document.fullscreenEnabled)
-    void document.documentElement.requestFullscreen().catch(() => {});
+export async function expandGame(toggle = false) {
+  try {
+    if (document.fullscreenElement) {
+      if (toggle) await document.exitFullscreen();
+    } else {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    document.getElementById("browser-note")?.remove();
+    const note = document.createElement("div");
+    note.id = "browser-note";
+    note.setAttribute("role", "status");
+    note.textContent = "Fullscreen unavailable here. Open in a browser and use its fullscreen menu.";
+    document.querySelector("main")?.append(note);
+    setTimeout(() => note.remove(), 4400);
+  }
 }
 
 export function leaveGame() {

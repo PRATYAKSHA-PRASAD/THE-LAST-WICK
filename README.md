@@ -1,7 +1,11 @@
 # THE LAST WICK
 **A World Drawn in Light** · A Diwali drawing and physics puzzle
 
-[**Play The Last Wick**](https://pratyaksha-prasad.github.io/the-last-wick/) · [How to play](#gameplay-mechanics-and-controls) · [Screenshots](#screenshots-and-campaign) · [Run locally](#installation-setup-and-execution) · [Architecture](#system-architecture)
+[**Play online**](https://pratyaksha-prasad.github.io/THE-LAST-WICK/) · [**Install for offline play**](#install-navigate-and-exit) · [How to play](#gameplay-mechanics-and-controls) · [Screenshots](#screenshots-and-campaign) · [Run locally](#installation-setup-and-execution) · [Architecture](#system-architecture)
+
+One flame. Six colours. Twenty-four lamps to light before the city can celebrate Diwali. Draw bridges, ride currents and shelter Flicker from the monsoon. At the end, download a Rangoli made from the paths you drew.
+
+**Play on the [game website](https://pratyaksha-prasad.github.io/THE-LAST-WICK/) or choose Install game on the title screen.** No account is required.
 
 **Festival** — Diwali, the Festival of Lights<br>
 **Solo developer** — Pratyaksha Prasad, IIT Patna<br>
@@ -43,12 +47,16 @@ The player creates the celebration one stroke at a time. A yellow arc drawn to c
 
 ### Install, navigate and exit
 
-- Open the [live game](https://pratyaksha-prasad.github.io/the-last-wick/) online. Choose **Install game** on the title screen. Supported browsers offer an installation prompt. On iPhone and iPad, open the game in Safari and use **Share → Add to Home Screen**.
+- Open the [live game](https://pratyaksha-prasad.github.io/THE-LAST-WICK/) online. Choose **Install game** on the title screen. Supported browsers offer an installation prompt. On iPhone and iPad, open the game in Safari and use **Share → Add to Home Screen**.
 - The production site saves its assets for offline play using a service worker. Allow the first download to finish before going offline. Clearing site data can remove cached files and saved progress.
 - Starting a journey or practice requests fullscreen where supported. Use the browser’s fullscreen control or Esc to leave fullscreen. The left and right arrow keys change difficulty on the title screen and cycle through available powders while drawing. Flicker moves automatically.
 - **Credits** on the title screen lists the developer, soundtrack attribution and licence.
 
 ### Settings and progress
+
+First launch starts in **Relaxed** with Music, Sound effects and Motion on. Returning players keep their preferences. The speaker button or **M** mutes both audio channels together. The expand button or **F** toggles fullscreen. Browser or device restrictions can prevent fullscreen in embedded tabs.
+
+![Sound and visual settings, mute and fullscreen controls](docs/settings.jpg)
 
 | Control | What changes |
 | --- | --- |
@@ -82,7 +90,7 @@ The first stage of each district introduces a technique. Three more crossings re
 
 ## Screenshots and campaign
 
-These screenshots show the six districts in story order. Each district has four stages. The examples below show selected layouts, which can change on a new journey.
+These screenshots show the six districts in story order. Each district has four stages. The examples include guided routes from saved test checkpoints. Layouts can change on a new journey.
 
 **I · The Forgotten Courtyard (1–4)** — Link a bridge and an updraft. Their order changes with the terrain.
 
@@ -126,8 +134,8 @@ The game samples the actual flight and saves the winning strokes. Their coordina
 For local development, install [Node.js 24](https://nodejs.org/) and [pnpm 11](https://pnpm.io/installation). Clone the source and start Vite.
 
 ```sh
-git clone https://github.com/PRATYAKSHA-PRASAD/the-last-wick.git
-cd the-last-wick
+git clone https://github.com/PRATYAKSHA-PRASAD/THE-LAST-WICK.git
+cd THE-LAST-WICK
 pnpm install --frozen-lockfile
 pnpm dev
 ```
