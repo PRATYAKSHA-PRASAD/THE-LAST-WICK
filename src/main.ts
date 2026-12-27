@@ -90,9 +90,9 @@ let pause = false,
   motion = true;
 const training = () => chapterIndex >= 6;
 let history: Stroke[][] = [];
-const song = new Audio("./light.mp3");
+const song = new Audio("./carefree.mp3");
 song.loop = true;
-song.volume = 0.65;
+song.volume = 1;
 let audio: AudioContext | undefined;
 function sound(hz = 660, d = 0.24) {
   if (!sfx || !audio) return;
@@ -362,7 +362,7 @@ function render() {
       btn("pause", mode === "home" ? "Done" : "Resume", "gold") +
       (mode === "run" ? btn("retry", "Edit path") : "") +
       (mode === "home" ? "" : btn("home", "Title screen")) +
-      "</p></article>";
+      '</p><div style="font-size:16px">Music · <a style="color:inherit" target="_blank" rel="noopener" href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037">Carefree by Kevin MacLeod</a> · <a style="color:inherit" target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></article>';
   ui.innerHTML = html;
   ui.querySelectorAll("button").forEach((b) => {
     if (b.classList.contains("circle"))

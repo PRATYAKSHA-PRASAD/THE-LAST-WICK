@@ -139,6 +139,7 @@ The production build passed complete desktop playthroughs in Chromium and Firefo
 ## Credits and licence
 
 - Game concept, direction and solo development by **Pratyaksha Prasad, IIT Patna**.
-- AI assistance with implementation and testing through OpenAI Codex. Seven environment paintings generated with OpenAI image generation. Original instrumental soundtrack generated with OpenAI Sound. Procedural artwork and Web Audio effects are implemented in the source.
+- AI assistance with implementation and testing through OpenAI Codex. Seven environment paintings generated with OpenAI image generation. Procedural artwork and Web Audio effects are implemented in the source.
+- [Carefree](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037) by Kevin MacLeod (incompetech.com), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The MP3 supplied via Chosic plays unchanged on a loop.
 - [Phaser](https://phaser.io/) under its [MIT terms](public/Phaser-LICENSE.txt). [Cinzel](public/Cinzel-LICENSE.txt) and [Lora](public/Lora-LICENSE.txt) distributed through Fontsource under the SIL Open Font License.
 - Original project code and documentation are available under the [MIT License](LICENSE). Third-party components retain their own terms.
