@@ -1,5 +1,5 @@
-const version = "6fb657061b02";
-const files = ["0.webp","1.webp","2.webp","3.webp","4.webp","5.webp","6.webp","Cinzel-LICENSE.txt","Lora-LICENSE.txt","Phaser-LICENSE.txt","app.webmanifest","assets/cinzel-latin-600-normal-C4M8-_l5.woff","assets/cinzel-latin-600-normal-DdCmoF-5.woff2","assets/index-DioTp-q6.js","assets/index-hEEZeouR.css","assets/lora-latin-400-normal-BGMs03OI.woff","assets/lora-latin-400-normal-CvHVDnm4.woff2","carefree.mp3","icon-192.png","icon-512.png","index.html"];
+const version = "17ad54b89c48";
+const files = ["0.webp","1.webp","2.webp","3.webp","4.webp","5.webp","6.webp","Cinzel-LICENSE.txt","Lora-LICENSE.txt","Phaser-LICENSE.txt","app.webmanifest","assets/cinzel-latin-600-normal-C4M8-_l5.woff","assets/cinzel-latin-600-normal-DdCmoF-5.woff2","assets/index-CyAXBGLI.css","assets/index-DwEwxMBa.js","assets/lora-latin-400-normal-BGMs03OI.woff","assets/lora-latin-400-normal-CvHVDnm4.woff2","carefree.mp3","icon-192.png","icon-512.png","index.html"];
 // The build supplies version and files. Keep caches isolated to this Pages project.
 const prefix = "last-wick-" + self.registration.scope;
 const cacheName = prefix + version;
