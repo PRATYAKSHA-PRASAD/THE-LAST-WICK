@@ -1,5 +1,14 @@
+import { thornPosition } from "./campaign";
+import { pattern } from "./pattern";
 import { levels, roof, distance, type Point, type Stroke } from "./physics";
-export const colors = ["#ffce43", "#ff5257", "#43cdff", "#ffffff"];
+export const colors = [
+  "#ffce43",
+  "#ff5257",
+  "#43cdff",
+  "#ffffff",
+  "#50f7a7",
+  "#c38bff",
+];
 const { sin, cos, PI } = Math,
   tau = PI * 2;
 export function paint(c: CanvasRenderingContext2D) {
@@ -66,7 +75,7 @@ export function paint(c: CanvasRenderingContext2D) {
     }
     c.restore();
   }
-  function lamp(x: number, y: number, t: number, on: boolean) {
+  function lamp(x: number, y: number, t: number, on: boolean, mark = true) {
     c.save();
     c.translate(x, y);
     glow(0, -22, 70, on ? "#ff900b" : "#ffe090");
@@ -85,7 +94,7 @@ export function paint(c: CanvasRenderingContext2D) {
     line([0, -24, -4, -36], "#ffdfa5", 4);
     for (let j = -4; j <= 4; j++) dot(j * 7, -10 - j * j * 0.5, 1.7, "#ffd562");
     if (on) flame(-4, -46, t, 1, false);
-    else {
+    else if (mark) {
       let a = -63 + 4 * sin(t * 3);
       line([-10, a - 7, 0, a, 10, a - 7], "#fff1a6", 3);
     }
@@ -164,6 +173,13 @@ export function paint(c: CanvasRenderingContext2D) {
           y = a.y + ((b.y - a.y) * k) / d,
           n = k + offset;
         if (!hint) dot(x + sin(n * 23) * 6, y + cos(n * 34) * 7, 1.5, col);
+        if (s.k === 4 && Math.floor(n / 3) % 5 === 0) {
+          c.save();
+          c.translate(x, y);
+          c.rotate(n);
+          dot(6, 0, 8, "#55fcae", 3);
+          c.restore();
+        }
         if (s.k === 1)
           dot(x + sin(n * 7) * 15, y - ((n * 17 + t * 80) % 75), 2, "#ff9868");
         if (s.k === 2 && Math.floor(n / 3) % 14 === 0) {
@@ -189,31 +205,134 @@ export function paint(c: CanvasRenderingContext2D) {
     t: number,
     guide: boolean,
     lit: boolean,
+    hits = 0,
+    trail: Point[] = [],
+    miss = -1,
+    flightTime = 0,
+    leg = 0,
   ) {
-    const { floor, rain, guide: paths } = levels[i];
-    for (const [x, end, y] of floor) terrace(x, end, y);
-    for (let j = 0; j < 210 && rain[1]; j++) {
-      let x = rain[0] + ((j * 137.56) % (rain[1] - rain[0])),
-        y = (j * 79 + t * 540) % 620;
-      const h = roof(x, lines);
-      if (y < h) line([x, y - 19, x, y], "#a1e5ff9c", 1.5);
-      else if (y < h + 40) dot(x, h - 5, 2, "#ffffff");
-    }
-    if (guide)
-      for (const [k, x, y, u, v] of paths)
-        powder(
-          {
-            k,
-            p: [
-              { x, y },
-              { x: u, y: v },
-            ],
-          },
-          t,
-          true,
+    const { floor, showers, guide: paths, stars, hazards, radius } = levels[i];
+    const { gust, swing } = levels[i];
+    if (gust) {
+      const width = gust.end - gust.x;
+      c.fillStyle = "#88dcff0d";
+      c.fillRect(gust.x, 136, width, 436);
+      const sign = Math.sign(gust.force);
+      for (let j = 0; j < 22; j++) {
+        const x = gust.x + 20 + ((j * 137 + t * 82) % (width - 40)),
+          y = 150 + j * 19;
+        const head = sign > 0 ? x : gust.x + gust.end - x;
+        line(
+          [head - sign * 27, y, head, y, head - sign * 7, y - 4],
+          "#88fdff91",
+          1.8,
         );
+        line([head, y, head - sign * 7, y + 4], "#88fdff91", 1.8);
+      }
+    }
+    for (const [x, end, y] of floor) terrace(x, end, y);
+    for (const rain of showers)
+      for (let j = 0; j < 108; j++) {
+        let x = rain[0] + ((j * 137.56) % (rain[1] - rain[0])),
+          y = (j * 79 + t * 540) % 620;
+        const h = roof(x, lines);
+        if (y < h) line([x, y - 19, x, y], "#a1e5ff9c", 1.5);
+        else if (y < h + 40) dot(x, h - 5, 2, "#ffffff");
+      }
+    if (guide) for (const path of paths) powder(path, t, true);
     lines.forEach((s) => powder(s, t));
-    lamp(1135, floor.at(-1)![2], t, lit);
+    const { bowl, curtains } = levels[i];
+    if (bowl) {
+      const { x, y } = bowl;
+      glow(x, y, 51, "#23ed94");
+      dot(x, y + 6, 22, "#864120", 11);
+      dot(x, y, 26, "#ffce71", 7);
+      dot(x, y - 3, 20, "#37d893", 8);
+      dot(x, y - 6, 14, "#adffd7", 4);
+      for (let j = 0; j < 6; j++)
+        dot(
+          x + sin(j * 82 + t) * 14,
+          y - 10 - ((t * 26 + j * 17) % 29),
+          1.9,
+          "#85ff9b",
+        );
+    }
+    for (const x of curtains ?? []) {
+      const gaps: number[] = [];
+      for (const s of lines)
+        if (s.k === 5)
+          for (let n = 1; n < s.p.length; n++) {
+            const a = s.p[n - 1],
+              b = s.p[n];
+            if ((a.x - x) * (b.x - x) <= 0)
+              gaps.push(a.y + ((x - a.x) * (b.y - a.y)) / (b.x - a.x || 1));
+          }
+      for (let y = 137; y < 588; y += 4) {
+        if (gaps.some((g) => Math.abs(g - y) < 48)) continue;
+        const w = 17 + sin(y * 0.08 + t * 3) * 4;
+        line([x - w, y, x + w, y], "#120721", 5);
+        dot(x - w, y, 2, "#9866d9");
+        dot(x + w, y, 2, "#c487ff");
+        if (y % 24 === 17) dot(x + sin(t + y) * 7, y, 2, "#d2a1ff", 4);
+      }
+      for (const g of gaps) glow(x, g, 50, "#af62ff");
+    }
+    for (const obstacle of hazards) {
+      const { x, y } = thornPosition(obstacle, swing ?? 0, flightTime);
+      if (swing)
+        line([x, obstacle.y - swing, x, obstacle.y + swing], "#ff619aaf", 3);
+      glow(x, y, 50, "#ff1252");
+      const teeth = [];
+      for (let j = 0; j <= 24; j++) {
+        const a = (j * PI) / 12 + t * 0.28,
+          r = j % 2 ? 14 : 25;
+        teeth.push(x + r * cos(a), y + r * sin(a));
+      }
+      line(teeth, "#ff6392", 2);
+      c.fillStyle = "#470b31";
+      c.fill();
+      dot(x, y, 10, "#ff3975");
+      dot(x, y, 6, "#210817");
+    }
+    for (let j = 0; j < trail.length; j += 2)
+      dot(trail[j].x, trail[j].y, 2, "#fff1ab96");
+    stars.forEach(({ x, y }, j) => {
+      const done = j < hits;
+      c.save();
+      c.translate(x, y);
+      glow(0, 0, done ? 33 : radius + 9, done ? "#78ffe4" : "#ffac25");
+      c.beginPath();
+      c.arc(0, 0, radius, 0, tau);
+      c.strokeStyle = done ? "#76ffda" : j === miss ? "#ff5861" : "#ffdd80b0";
+      c.lineWidth = j === miss ? 3 : 1.4;
+      c.setLineDash([4, 5]);
+      c.lineDashOffset = -t * 10;
+      c.stroke();
+      c.setLineDash([]);
+      if (done) line([-8, 0, -2, 6, 10, -7], "#aeffeb", 4);
+      else {
+        c.rotate(sin(t * 3) * 0.14);
+        for (let n = 0; n < 8; n++) {
+          c.rotate(PI / 4);
+          dot(0, -10, 3.6, n % 2 ? "#ffc928" : "#ffeb86", 6 + sin(t * 4));
+        }
+        dot(0, 0, 7, "#fffeda");
+      }
+      c.restore();
+    });
+    c.save();
+    c.translate(1135, floor.at(-1)![2]);
+    if (i === 5) c.scale(leg === 3 ? 1.65 : 1.2, leg === 3 ? 1.65 : 1.2);
+    lamp(0, 0, t, lit);
+    c.restore();
+    if (lit || leg)
+      for (let n = 0; n < (lit ? 42 : leg * 4); n++) {
+        let x = 20 + ((n * 390) % 1260),
+          y = 553 + Math.sin(n * 4) * 11;
+        glow(x, y, 21);
+        dot(x, y, 2.7, "#fff185", 5 + sin(t * 6 + n));
+        dot(x, y + 6, 7, "#d37a29", 2);
+      }
   }
   function air(t: number) {
     for (let j = 0; j < 80; j++) {
@@ -223,7 +342,22 @@ export function paint(c: CanvasRenderingContext2D) {
       if (j % 5 === 0) glow(x, y, 7);
     }
   }
-  function finale(book: Stroke[][], t: number) {
+  const sector = document.createElement("canvas");
+  const pixelRatio = c.canvas.width / 1280;
+  sector.width = 1280 * pixelRatio;
+  sector.height = 720 * pixelRatio;
+  const finished = document.createElement("canvas");
+  finished.width = finished.height = 512 * pixelRatio;
+  const rosette = finished.getContext("2d")!;
+  let finishedMark: number | undefined;
+  const ink = sector.getContext("2d")!;
+  let cached: number | undefined;
+  function finale(
+    book: Stroke[][],
+    t: number,
+    design: ReturnType<typeof pattern>,
+  ) {
+    const { petals, style, base, accent, light, bend, waves } = design;
     const u = Math.min(1, t / 3),
       f = u * u * (3 - 2 * u);
     c.save();
@@ -238,70 +372,151 @@ export function paint(c: CanvasRenderingContext2D) {
     }
     glow(0, 0, 350, "#381442");
     dot(0, 0, 244 * f, "#0e0b2ded");
-    for (let n = 0; n < 12; n++) {
-      c.save();
-      c.rotate(((n * tau) / 12) * f);
-      for (const side of [-1, 1]) {
-        c.save();
-        c.scale(1, side);
-        c.globalAlpha = f;
-        // Each mirrored sector has a hand-drawn lotus outline behind the player's ink.
-        c.beginPath();
-        c.moveTo(30, 0);
-        c.bezierCurveTo(85, 29, 156, 42, 214, 0);
-        c.bezierCurveTo(167, 13, 88, 12, 30, 0);
-        c.fillStyle = "#a32a60";
-        c.fill();
-        c.strokeStyle = "#ff8c41";
-        c.lineWidth = 1.6;
-        c.stroke();
-        for (let j = 0; j < 35; j++) {
-          const u = j / 34;
-          dot(34 + 176 * u, Math.sin(u * PI) * 24 + 3, 1.3, "#ffdc75");
-        }
-        c.globalAlpha = n === 0 && side === 1 ? 1 : f;
-        for (const [chapter, lines] of book.entries())
-          for (const s of lines) {
-            const pts = s.p.flatMap(({ x, y }) => {
-              const r = 29 + x * 0.153 + chapter * 8,
-                a = 0.014 + (y - 130) * 0.00032 + 0.092 * sin((PI * x) / 1220);
-              return [
-                (x - 640) * (1 - f) + r * cos(a) * f,
-                (y - 288) * (1 - f) + r * sin(a) * f,
-              ];
-            });
-            line(pts, colors[s.k] + "45", 8);
-            line(pts, colors[s.k], 3);
-            for (let j = 0; j < pts.length; j += 4)
-              dot(pts[j], pts[j + 1], 1.1, "#fff2c4");
+    // Render one sector into a shared texture and reflect it around the centre.
+    if (f < 1 || cached !== design.mark) {
+      const screen = c;
+      c = ink;
+      c.setTransform(
+        pixelRatio,
+        0,
+        0,
+        pixelRatio,
+        640 * pixelRatio,
+        288 * pixelRatio,
+      );
+      c.clearRect(-640, -288, 1280, 720);
+      c.globalAlpha = f;
+      // Each mirrored sector has a hand-drawn lotus outline behind the player's ink.
+      c.beginPath();
+      c.moveTo(30, 0);
+      const breadth = 12 / petals;
+      if (style === 0)
+        c.bezierCurveTo(65, 52 * breadth, 175, 10 * breadth, 219, 0);
+      if (style === 1) c.bezierCurveTo(130, 0, 218, 65 * breadth, 211, 0);
+      if (style === 2) {
+        c.lineTo(110, 24 * breadth);
+        c.lineTo(155, 15 * breadth);
+        c.lineTo(178, 31 * breadth);
+        c.lineTo(212, 0);
+      }
+      if (style === 3) c.bezierCurveTo(110, 5, 144, 74 * breadth, 215, 0);
+      c.bezierCurveTo(187, 4, 96, 4, 30, 0);
+      c.fillStyle = base;
+      c.fill();
+      c.strokeStyle = accent;
+      c.lineWidth = 1.6;
+      c.stroke();
+      for (let j = 0; j < 35; j++) {
+        const u = j / 34;
+        dot(
+          34 + 176 * u,
+          Math.sin(u * PI) * (22 + 7 * sin(u * PI * waves)) * breadth + 3,
+          1.3,
+          "#ffdc75",
+        );
+      }
+      c.globalAlpha = 1;
+      // Transform each sampled coordinate once per frame, then repeat by rotation.
+      for (const [chapter, lines] of book.entries())
+        for (const s of lines) {
+          const pts = s.p.flatMap(({ x, y }) => {
+            const r =
+                29 +
+                x * 0.064 +
+                Math.floor(chapter / 4) * 20 +
+                (chapter % 4) * 3,
+              a =
+                (PI / petals) *
+                (0.045 +
+                  (y - 130) * 0.0011 +
+                  bend * 0.67 * sin((PI * x * waves) / 1230));
+            return [
+              (x - 640) * (1 - f) + r * cos(a) * f,
+              (y - 288) * (1 - f) + r * sin(a) * f,
+            ];
+          });
+          if (s.k === 6) {
+            line(pts, accent + "23", 3);
+            line(pts, light + "70", 0.8);
+            for (let j = 0; j < pts.length; j += 48)
+              dot(pts[j], pts[j + 1], 1.25, light);
+            continue;
           }
-        c.globalAlpha = f;
-        for (let i = 0; i <= 65; i++) {
-          let a = ((i / 65) * PI) / 12,
-            r = 194 + 31 * cos(a * 12);
-          dot(r * cos(a), r * sin(a), i % 5 ? 1 : 2.5, "#ffd276");
-          if (i % 4 === 0) dot(235 * cos(a), 235 * sin(a), 1.4, "#ffdf91");
+          line(pts, colors[s.k] + "36", 5);
+          line(pts, colors[s.k], 1.6);
+          for (let j = 0; j < pts.length; j += 16)
+            dot(pts[j], pts[j + 1], 1.1, "#fff2c4");
         }
-        line([0, 0, 16, 10, 34, 0], "#ffac36", 2);
-        dot(224, 0, 4, "#ffbb38");
-        c.rotate(PI / 12);
-        for (let j = 0; j < 48; j++) {
-          const a = (j / 48) * PI;
-          dot(
-            128 + 51 * cos(a),
-            11 * sin(a) * (0.9 + 0.45 * cos(a)),
-            1.15,
-            "#ffc142",
+      c.globalAlpha = f;
+      for (let i = 0; i <= 65; i++) {
+        let a = ((i / 65) * PI) / petals,
+          r = 204 + 23 * cos(a * petals) + 7 * sin(a * petals * waves);
+        dot(r * cos(a), r * sin(a), i % 5 ? 1 : 2.5, "#ffd276");
+        if (i % 4 === 0) dot(235 * cos(a), 235 * sin(a), 1.4, "#ffdf91");
+      }
+      line([0, 0, 16, 10, 34, 0], "#ffac36", 2);
+      dot(224, 0, 4, "#ffbb38");
+      c.save();
+      c.rotate(PI / petals);
+      for (let j = 0; j < 48; j++) {
+        const a = (j / 48) * PI;
+        dot(
+          128 + 51 * cos(a),
+          11 * sin(a) * (0.9 + 0.45 * cos(a)),
+          1.15,
+          "#ffc142",
+        );
+      }
+      dot(147, 0, 19, base, 6);
+      dot(155, 0, 8, accent, 4);
+      for (let j = 0; j < 5; j++) dot(185 + j * 9, 0, 3 - j * 0.44, "#ffd782");
+      c.restore();
+      c = screen;
+      cached = f === 1 ? design.mark : undefined;
+    }
+    // Draw the flight once as it folds inward. Fan out the smaller sector, then
+    // cache the settled rosette so fireworks never require re-rendering 24 paths.
+    const fan = Math.min(1, Math.max(0, (u - 0.5) * 2));
+    if (f < 1 || finishedMark !== design.mark) {
+      const target = f === 1 ? rosette : c;
+      if (f === 1) {
+        rosette.setTransform(
+          pixelRatio,
+          0,
+          0,
+          pixelRatio,
+          256 * pixelRatio,
+          256 * pixelRatio,
+        );
+        rosette.clearRect(-256, -256, 512, 512);
+      }
+      const left = Math.ceil(640 * (1 - f)),
+        right = Math.ceil(640 * (1 - f) + 250 * f),
+        top = Math.ceil(288 * (1 - f) + 123 * f),
+        bottom = Math.ceil(432 * (1 - f) + 123 * f);
+      for (let n = 0; n < (fan > 0 ? petals : 1); n++) {
+        target.save();
+        target.rotate(((n * tau) / petals) * fan);
+        for (let side = 0; side < (fan > 0 ? 2 : 1); side++) {
+          if (side === 1) target.scale(1, -1);
+          target.globalAlpha = n === 0 && side === 0 ? 1 : fan;
+          target.drawImage(
+            sector,
+            (640 - left) * pixelRatio,
+            (288 - top) * pixelRatio,
+            (left + right) * pixelRatio,
+            (top + bottom) * pixelRatio,
+            -left,
+            -top,
+            left + right,
+            top + bottom,
           );
         }
-        dot(147, 0, 19, "#b93156", 6);
-        dot(155, 0, 8, "#ffae2e", 4);
-        for (let j = 0; j < 5; j++)
-          dot(185 + j * 9, 0, 3 - j * 0.44, "#ffd782");
-        c.restore();
+        target.restore();
       }
-      c.restore();
+      if (f === 1) finishedMark = design.mark;
     }
+    if (f === 1) c.drawImage(finished, -256, -256, 512, 512);
     if (f === 1) flame(0, 5, t, 0.8);
     c.restore();
     for (let j = 0; j < 6; j++) {
@@ -337,5 +552,22 @@ export function paint(c: CanvasRenderingContext2D) {
       c.globalCompositeOperation = "source-over";
     }
   }
-  return { flame, world, air, finale, glow, lamp };
+  function city(index: number, t: number, elapsed: number) {
+    glow(967, 331, 237);
+    c.save();
+    c.translate(963, 395);
+    c.scale(2.55, 2.55);
+    lamp(0, 0, t, false, false);
+
+    flame(0, -47 - 18 * Math.min(1, elapsed / 2), t, 1.1);
+    c.restore();
+    for (let n = 0; n < 6; n++) {
+      c.save();
+      c.translate(769 + n * 76, 527);
+      c.scale(0.72, 0.72);
+      lamp(0, 0, t, n < index, false);
+      c.restore();
+    }
+  }
+  return { flame, world, air, finale, glow, lamp, city };
 }

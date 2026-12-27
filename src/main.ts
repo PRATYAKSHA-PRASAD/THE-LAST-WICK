@@ -1,3 +1,8 @@
+import { perDistrict, total, stages, puzzleHint } from "./campaign";
+import { districts, last } from "./story";
+import { modes } from "./routes";
+import { pattern } from "./pattern";
+import { generate } from "./physics";
 import Phaser from "phaser";
 import "@fontsource/cinzel/latin-600.css";
 import "@fontsource/lora/latin-400.css";
@@ -17,24 +22,60 @@ import { colors, paint } from "./art";
 
 const ui = document.querySelector<HTMLElement>("#ui")!,
   main = document.querySelector("main")!;
-const labels = ["Bridge", "Thermal", "Current", "Shelter"];
+const labels = ["Bridge", "Thermal", "Current", "Shelter", "Vine", "Portal"];
 const tips = [
   "Drag yellow across the gap to build a bridge.",
   "Draw red at the end of a ledge to lift Flicker.",
   "Draw blue in the direction Flicker should fly.",
   "Draw a white roof above the full width of the rain.",
+  "Link the green bowl to the flight path to restore light.",
+  "Cross the shadow with violet where Flicker passes.",
   "Tap a stroke to return its powder.",
 ];
-const goals = [
-  "Help Flicker light the Diwali diya. Bridge the gap, then lift off.",
-  "Ride a current across the alley. Keep Flicker dry.",
-  "Cross the gap, rise and fly beneath a shelter.",
-];
-type Mode = "home" | "edit" | "run" | "lost" | "win" | "end";
+function instruction() {
+  const map = levels[chapterIndex];
+  if (!training() && stage % perDistrict !== 0) {
+    const hint = puzzleHint(map);
+    return (
+      (map.mirrored ? "← Travel right to left" : "Travel left to right →") +
+      (hint ? "  ·  " + hint : "")
+    );
+  }
+  if (chapterIndex === 1)
+    return "Bridge both gaps and connect the green bowl to the route.";
+  if (chapterIndex === 3)
+    return "Lift off twice. Draw a green vine from the bowl to your landing.";
+  if (chapterIndex === 4)
+    return "Ride blue through the sparks. Cut both shadow curtains with violet.";
+  if (chapterIndex === 0 || chapterIndex === 6)
+    return map.reverse
+      ? "Lift off with red first, then bend your bridge through the gold spark."
+      : "Curve your bridge through the gold spark, then lift off with red.";
+  if (chapterIndex === 7)
+    return "Ride a blue current. Cover the entire shower with white.";
+  if (chapterIndex === 2)
+    return "Weave a blue current through the sparks. Shield both showers with white.";
+  return map.reverse
+    ? "Rise, ride the sheltered blue current, then bridge the last gap."
+    : "Cross the gap, rise, ride the blue current and stay sheltered.";
+}
+const freshSeed = () => Math.floor(Math.random() * 0xffffffff);
+let stage = 0;
+let seed = freshSeed(),
+  difficulty = 1,
+  attempts = 0,
+  assisted = false;
+let trail: Point[] = [],
+  flight: Point[] = [],
+  miss = -1,
+  design = pattern([]),
+  scores: number[] = [];
+let download = () => {};
+type Mode = "story" | "home" | "edit" | "run" | "lost" | "win" | "end";
 let mode: Mode = "home",
-  i = 0,
-  q = spawn(i),
-  k = 0,
+  chapterIndex = 0,
+  flame: ReturnType<typeof spawn>,
+  powder = 0,
   lines: Stroke[] = [],
   book: Stroke[][] = [],
   active: Stroke | undefined;
@@ -47,6 +88,7 @@ let pause = false,
   music = true,
   sfx = true,
   motion = true;
+const training = () => chapterIndex >= 6;
 let history: Stroke[][] = [];
 const song = new Audio("./light.mp3");
 song.loop = true;
@@ -68,17 +110,25 @@ function sound(hz = 660, d = 0.24) {
 }
 function save() {
   try {
-    localStorage.setItem("wick1", JSON.stringify({ book, music, sfx, motion }));
+    localStorage.setItem(
+      "wick-city-v2",
+      JSON.stringify({ book, music, sfx, motion, seed, difficulty, scores }),
+    );
   } catch {}
 }
 try {
-  const data = JSON.parse(localStorage.getItem("wick1") || "null");
-  if (data) ({ book, music, sfx, motion } = data);
+  const data = JSON.parse(localStorage.getItem("wick-city-v2") || "null");
+  if (data) {
+    ({ book, music, sfx, motion } = data);
+    seed = data.seed ?? seed;
+    difficulty = data.difficulty ?? 1;
+    scores = data.scores ?? [];
+  }
 } catch {}
 function remaining(n: number) {
   return Math.max(
     0,
-    levels[i].stock[n] -
+    levels[chapterIndex].stock[n] -
       lines.reduce((a, s) => a + (s.k === n ? length(s) : 0), 0),
   );
 }
@@ -91,16 +141,27 @@ const btn = (action: string, name: string, style = "") =>
   name +
   "</button>";
 const head = () =>
-  "<header><div><small>CHAPTER &nbsp; " +
-  ["I", "II", "III"][i] +
-  " &nbsp; / &nbsp; III</small><h2>" +
-  levels[i].name +
+  "<header><div><small>" +
+  (training()
+    ? "PRACTICE &nbsp; " + (chapterIndex - 5) + " / 3"
+    : (stage % 4 === 0
+        ? "DISTRICT " + (chapterIndex + 1)
+        : districts[chapterIndex].name) +
+      " &nbsp; · &nbsp; " +
+      (stage + 1) +
+      " / " +
+      total) +
+  "</small><h2>" +
+  levels[chapterIndex].name +
   "</h2></div><aside>" +
-  btn("hint", guide ? "Hide guide" : "✧ Guide", guide ? "on" : "") +
+  (mode === "edit"
+    ? (training() ? btn("home", "Leave") : btn("shuffle", "Shuffle")) +
+      btn("hint", guide ? "Hide guide" : "✧ Guide", guide ? "on" : "")
+    : "") +
   btn("pause", "Ⅱ", "circle") +
   "</aside></header>";
 function render() {
-  const l = levels[i];
+  const l = levels[chapterIndex];
   let html = "";
   if (mode === "home") {
     html =
@@ -109,7 +170,7 @@ function render() {
       '</aside><section class="title"><div class="orn">✦</div><h1>THE LAST WICK</h1><div class="sub">A World Drawn in Light</div></section><section class="start">' +
       btn(
         "begin",
-        book.length === 3
+        book.length === total
           ? "See your Rangoli"
           : book.length
             ? "Continue journey"
@@ -117,9 +178,64 @@ function render() {
         "gold",
       ) +
       (book.length ? btn("new", "New journey", "plain") : "") +
-      "</section><footer>PRATYAKSHA PRASAD &nbsp; ✦ &nbsp; IIT PATNA</footer>";
+      btn("practice", "Practice", "plain") +
+      "</section>" +
+      '<div class="difficulty">' +
+      modes
+        .map((name, index) =>
+          btn("mode" + index, name, difficulty === index ? "on" : ""),
+        )
+        .join("") +
+      '</div><div class="mode-note">' +
+      [
+        "Slower flight · Extra powder · No clock or thorns",
+        "24 lamps · Changing winds · Timed crossings",
+        "Tight turns · Strong winds · Less powder",
+      ][difficulty] +
+      "</div>" +
+      "<footer>PRATYAKSHA PRASAD &nbsp; ✦ &nbsp; IIT PATNA</footer>";
+  } else if (mode === "story") {
+    const scene = districts[chapterIndex];
+    html =
+      '<section class="story"><small>DIWALI &nbsp; ✦ &nbsp; ' +
+      chapterIndex +
+      " OF 6 DISTRICTS LIT</small><h2>" +
+      scene.name +
+      "</h2><p>" +
+      scene.intro +
+      '</p><p class="task">' +
+      scene.task +
+      "</p>" +
+      btn("enter", "Draw the path", "gold") +
+      btn("home", "Title screen", "plain") +
+      "</section>";
   } else if (mode === "edit" || mode === "run") {
-    html = head() + '<div class="goal">' + goals[i] + "</div>";
+    html =
+      head() +
+      '<div class="status" data-route="' +
+      seed +
+      '">' +
+      modes[difficulty] +
+      ' &nbsp; ✦ &nbsp; <span id="hits">' +
+      (training() ? "" : flame.hits) +
+      "</span>" +
+      (training() ? "" : " / " + l.stars.length) +
+      (training() ? " · Practice" : " sparks") +
+      "</div>" +
+      (training()
+        ? ""
+        : '<div class="energy"><span id="fuel" style="width:' +
+          Math.max(0, flame.energy) +
+          '%"></span></div>') +
+      (l.limit
+        ? '<div class="timer" id="timer">◷ ' +
+          Math.max(0, l.limit - flame.time).toFixed(1) +
+          " s</div>"
+        : "") +
+      '<div class="goal">' +
+      instruction() +
+      "</div>";
+
     if (mode === "edit") {
       let pots = "";
       l.stock.forEach((total, n) => {
@@ -130,9 +246,9 @@ function render() {
           '" data-act="' +
           n +
           '" class="pot ' +
-          (k === n ? "chosen" : "") +
+          (powder === n ? "chosen" : "") +
           '"><b>' +
-          ["⌒", "↑", "➜", "☂"][n] +
+          ["⌒", "↑", "➜", "☂", "❧", "✧"][n] +
           "</b><span>" +
           labels[n] +
           '<i><em id="bar' +
@@ -144,13 +260,21 @@ function render() {
       html +=
         '<div class="tips">' +
         (guide
-          ? "Trace the dotted paths in matching colours. Draw blue from left to right."
-          : tips[k]) +
+          ? "Trace the dots in matching colours. Draw from " +
+            (l.mirrored ? "right to left." : "left to right.")
+          : (powder === 0
+              ? "Join the ledges with yellow. "
+              : tips[powder] + " ") +
+            (training()
+              ? "Draw first, then press Play."
+              : difficulty
+                ? "Collect all gold sparks. Avoid pink thorns."
+                : "Collect every gold spark.")) +
         "</div><nav>" +
         pots +
         '<div class="tools">' +
         btn("undo", "↶ Undo") +
-        btn("4", "Erase", k === 4 ? "on" : "") +
+        btn("6", "Erase", powder === 6 ? "on" : "") +
         btn("reset", "Reset") +
         "</div>" +
         btn("play", "▶ &nbsp; Play", "gold") +
@@ -160,26 +284,59 @@ function render() {
     if (elapsed >= 3)
       html =
         '<section class="final">You drew a path for one little flame.<br>You left a world full of light.<div>' +
+        "<small>" +
+        scores.reduce((a, b) => a + b, 0) +
+        " / " +
+        total * 3 +
+        " ★</small> " +
         btn("home", "Return home") +
         btn("replay", "Replay Rangoli") +
+        btn("download", "Save artwork") +
+        btn("new", "New journey") +
         "</div></section>";
   } else if (mode === "lost" || elapsed > 1.35) {
     const won = mode === "win";
     html =
       "<article><small>" +
       l.name +
+      (won
+        ? " · " +
+          (training()
+            ? "Practice"
+            : "★".repeat(scores[stage]) + "☆".repeat(3 - scores[stage]))
+        : " · Attempt " + attempts) +
       "</small><h2>" +
       (won ? "The diya is lit" : "A spark in the dark") +
       "</h2><p>" +
       (won
-        ? [
-            "Light spills across the courtyard. Rain gathers beyond the gate.",
-            "A thousand raindrops fall. One flame goes on.",
-            "The last wick catches.",
-          ][i]
+        ? training()
+          ? chapterIndex === 8
+            ? "You are ready for the city."
+            : "The next lesson is waiting."
+          : stage % 4 === 3
+            ? districts[chapterIndex].win
+            : "Next up · " +
+              stages[stage + 1][0] +
+              "<br>" +
+              Math.ceil(flame.energy) +
+              "% light left &nbsp; ✦ &nbsp; " +
+              (stage + 1) +
+              (stage === 0 ? " lamp lit" : " lamps lit")
         : message) +
       "</p>" +
-      btn(won ? "next" : "retry", won ? "Next chapter" : "Try again", "gold") +
+      btn(
+        won ? "next" : "retry",
+        won
+          ? training()
+            ? chapterIndex === 8
+              ? "Finish practice"
+              : "Next lesson"
+            : stage % 4 === 3
+              ? "Next district"
+              : "Next lamp"
+          : "Try again",
+        "gold",
+      ) +
       (won ? "" : btn("help", "Show guide")) +
       "</article>";
   }
@@ -195,6 +352,7 @@ function render() {
         .join("") +
       "<p>" +
       btn("pause", mode === "home" ? "Done" : "Resume", "gold") +
+      (mode === "run" ? btn("retry", "Edit path") : "") +
       (mode === "home" ? "" : btn("home", "Title screen")) +
       "</p></article>";
   ui.innerHTML = html;
@@ -212,12 +370,20 @@ function change(m: Mode) {
   render();
 }
 function chapter(n: number) {
-  i = n;
-  q = spawn(i);
-  k = i === 1 ? 2 : 0;
+  stage = book.length;
+  generate(n, seed, difficulty, stage % 4);
+  attempts = 0;
+  assisted = false;
+  trail = [];
+  flight = [];
+  miss = -1;
+  chapterIndex = n;
+  if (!training()) save();
+  flame = spawn(chapterIndex);
+  powder = levels[n].guide[0].k;
   lines = [];
   history = [];
-  guide = false;
+  guide = training();
   change("edit");
 }
 function remember() {
@@ -238,38 +404,72 @@ function act(a: string) {
     save();
   }
   if (a === "home") change("home");
+  if (a.startsWith("mode")) {
+    difficulty = Number(a.slice(-1));
+    save();
+  }
+  if (a === "practice") chapter(6);
+  if (a === "enter") chapter(chapterIndex);
+  if (a === "next" && training()) {
+    if (chapterIndex === 8) change("home");
+    else chapter(chapterIndex + 1);
+    return;
+  }
+  if (a === "download") download();
+  if (a === "shuffle") {
+    seed = freshSeed();
+    chapter(chapterIndex);
+  }
   if (a === "new") {
+    seed = freshSeed();
+    scores = [];
     book = [];
     save();
-    chapter(0);
+    chapterIndex = 0;
+    stage = 0;
+    change("story");
   }
   if (a === "begin" || a === "next" || a === "replay") {
-    if (book.length === 3) {
-      i = 2;
+    if (book.length === total) {
+      design = pattern(book);
+      generate(last, seed, difficulty, 3);
+      chapterIndex = last;
+      stage = total - 1;
       change("end");
-    } else chapter(book.length);
+    } else {
+      if (a === "next") seed = freshSeed();
+      stage = book.length;
+      chapterIndex = Math.floor(stage / perDistrict);
+      if (stage % 4 === 0) change("story");
+      else chapter(chapterIndex);
+    }
   }
   if (a === "hint") {
     guide = !guide;
+    assisted ||= guide;
     if (mode === "run") {
-      q = spawn(i);
+      flame = spawn(chapterIndex);
       change("edit");
     }
   }
   if (a === "retry" || a === "help") {
     guide = a === "help" || guide;
-    q = spawn(i);
+    assisted ||= guide;
+    flame = spawn(chapterIndex);
     change("edit");
   }
   if (mode === "edit" && !pause) {
-    if (/^[0-4]$/.test(a)) k = Number(a);
+    if (/^[0-6]$/.test(a)) powder = Number(a);
     if (a === "undo") lines = history.pop() ?? lines;
     if (a === "reset") {
       remember();
       lines = [];
     }
     if (a === "play") {
-      q = spawn(i);
+      attempts++;
+      flight = [];
+      miss = -1;
+      flame = spawn(chapterIndex);
       change("run");
     }
   }
@@ -300,7 +500,13 @@ let pointer = -1,
 function pos(e: PointerEvent) {
   const r = main.getBoundingClientRect();
   return {
-    x: Phaser.Math.Clamp(((e.clientX - r.x) * 1280) / r.width, 0, 1280),
+    x: Phaser.Math.Clamp(
+      levels[chapterIndex]?.mirrored
+        ? 1280 - ((e.clientX - r.x) * 1280) / r.width
+        : ((e.clientX - r.x) * 1280) / r.width,
+      0,
+      1280,
+    ),
     y: Phaser.Math.Clamp(((e.clientY - r.y) * 720) / r.height, 120, 594),
   };
 }
@@ -314,7 +520,7 @@ main.onpointerdown = (e) => {
   )
     return;
   const p = pos(e);
-  if (k === 4) {
+  if (powder === 6) {
     const index = lines.findLastIndex((s) =>
       s.p.some((b, j) => j > 0 && distance(p, closest(p, s.p[j - 1], b)) < 20),
     );
@@ -326,12 +532,12 @@ main.onpointerdown = (e) => {
     }
     return;
   }
-  if (remaining(k) < 1) return;
+  if (remaining(powder) < 1) return;
   main.setPointerCapture((pointer = e.pointerId));
   remember();
-  active = { k, p: [p] };
+  active = { k: powder, p: [p] };
   lines.push(active);
-  sound(400 + 90 * k);
+  sound(400 + 90 * powder);
 };
 main.onpointermove = (e) => {
   let b = pos(e);
@@ -340,29 +546,24 @@ main.onpointermove = (e) => {
   if (!active || pointer !== e.pointerId) return;
   const a = active.p.at(-1)!,
     d = distance(a, b),
-    r = remaining(k);
+    r = remaining(powder);
   if (d < 4 || r < 0.01) return;
   if (d > r)
     b = { x: a.x + ((b.x - a.x) * r) / d, y: a.y + ((b.y - a.y) * r) / d };
   active.p.push(b);
-  document.getElementById("bar" + k)!.style.width =
-    (100 * remaining(k)) / levels[i].stock[k] + "%";
+  document.getElementById("bar" + powder)!.style.width =
+    (100 * remaining(powder)) / levels[chapterIndex].stock[powder] + "%";
 };
 main.onpointercancel = main.onpointerup = (e) => {
   if (e.pointerId === pointer && active) {
     if (active.p.length === 1) lines = history.pop()!;
-    else if (
-      guide &&
-      levels[i].guide.every(([n]) => lines.some((s) => s.k === n))
-    )
-      guide = false;
     active = undefined;
     render();
   }
 };
 class Night extends Phaser.Scene {
   preload() {
-    for (let n = 0; n < 4; n++) this.load.image("sky" + n, "./" + n + ".webp");
+    for (let n = 0; n < 7; n++) this.load.image("sky" + n, "./" + n + ".webp");
   }
   create() {
     const bg = this.add.image(640, 360, "sky0");
@@ -370,29 +571,89 @@ class Night extends Phaser.Scene {
     const overlay = this.add.image(640, 360, "light");
     const c = layer.context,
       art = paint(c);
+    download = () => {
+      const paper = document.createElement("canvas");
+      paper.width = 2560;
+      paper.height = 1440;
+      const ctx = paper.getContext("2d")!;
+      ctx.scale(2, 2);
+      ctx.drawImage(
+        this.textures.get("sky3").getSourceImage() as HTMLImageElement,
+        0,
+        0,
+        1280,
+        720,
+      );
+      paint(ctx).finale(book, 4.72, design);
+      ctx.fillStyle = "#fff2c5";
+      ctx.textAlign = "center";
+      ctx.font = "600 32px Cinzel";
+      ctx.fillText("THE LAST WICK", 640, 610);
+      ctx.font = "19px Lora";
+      ctx.fillText(
+        "A World Drawn in Light   ✦   " + design.petals + " petals",
+        640,
+        648,
+      );
+      const link = document.createElement("a");
+      link.download = "Rangoli-" + design.mark + ".png";
+      link.href = paper.toDataURL();
+      link.click();
+    };
     let sky = 0,
       px = 0,
       py = 0,
-      last = 0;
+      lastBurst = 0;
     render();
+    let previousFrame = performance.now();
     this.events.on("update", (_: number, ms: number) => {
+      const now = performance.now(),
+        realSeconds = (now - previousFrame) / 1000;
+      previousFrame = now;
       if (pause) return;
-      const delta = Math.min(0.1, ms / 1000);
+      const delta =
+        Math.min(0.15, ms / 1000) *
+        (mode === "run" && difficulty === 0 ? 0.75 : 1);
       clock += delta;
-      elapsed += delta;
+      elapsed += mode === "end" ? Math.min(realSeconds, 0.5) : delta;
       if (mode === "run") {
         acc += delta;
         while (acc >= dt) {
           acc -= dt;
-          const result = step(i, q, lines);
+          const before = flame.hits,
+            wasFed = flame.fed;
+          const result = step(chapterIndex, flame, lines);
+          const bar = document.getElementById("fuel");
+          if (bar) {
+            bar.style.width = Math.max(0, flame.energy) + "%";
+            bar.style.background =
+              flame.energy < 25 ? "#ff5149" : flame.fed ? "#78ffd9" : "#ffd16c";
+          }
+          if (flame.fed && !wasFed) sound(1070, 0.55);
+          if (!flight.length || distance(flight.at(-1)!, flame) > 8)
+            flight.push({ x: flame.x, y: flame.y });
+          if (flame.hits > before) {
+            sound(750 + flame.hits * 150, 0.32);
+            const counter = document.getElementById("hits");
+            if (counter) counter.textContent = String(flame.hits);
+          }
           if (result) {
             if (result === "lit") {
-              book[i] = structuredClone(lines);
-              save();
+              if (!training()) {
+                book[stage] = [...structuredClone(lines), { k: 6, p: flight }];
+                scores[stage] = 1 + Number(!assisted) + Number(attempts === 1);
+                if (levels[chapterIndex].mirrored)
+                  for (const stroke of book[stage])
+                    for (const pt of stroke.p) pt.x = 1280 - pt.x;
+                design = pattern(book);
+                save();
+              }
               sound(830, 1);
               change("win");
             } else {
               message = result;
+              trail = flight;
+              miss = flame.miss;
               sound(134, 0.65);
               change("lost");
             }
@@ -400,15 +661,24 @@ class Night extends Phaser.Scene {
           }
         }
       }
-      if (mode === "win" && elapsed > 1.4 && (i === 2 || !ui.children.length)) {
-        if (i === 2) change("end");
+      if (
+        mode === "win" &&
+        elapsed > 1.4 &&
+        ((!training() && stage === total - 1) || !ui.children.length)
+      ) {
+        if (!training() && stage === total - 1) change("end");
         else render();
       }
       if (mode === "end" && elapsed >= 3 && !ui.children.length) {
         render();
         sound(1160, 1);
       }
-      const n = mode === "home" ? 0 : i + 1;
+      const n =
+        mode === "home"
+          ? 0
+          : training()
+            ? chapterIndex - 5
+            : districts[chapterIndex].sky;
       if (sky !== n) {
         sky = n;
         bg.setTexture("sky" + n);
@@ -416,19 +686,24 @@ class Night extends Phaser.Scene {
       }
       px += (mx - px) * 0.035;
       py += (my - py) * 0.035;
+      const leg =
+        mode === "home" || mode === "story" || mode === "end" || training()
+          ? 0
+          : stage % 4;
+      const depth = [0, 1, 0.65, 0.3][leg];
       const zoom = mode === "end" ? Math.max(0, 1 - elapsed / 3) : 1;
       const scale =
-        motion && mode === "win" && i === 2
+        motion && mode === "win" && !training() && stage === total - 1
           ? Math.min(1, elapsed / 1.4)
           : mode === "end" && motion
             ? zoom * zoom
             : 0;
       bg.setPosition(
-        640 + (motion ? px * 10 : 0),
-        360 + (motion ? py * 6 : 0),
+        640 + (motion ? px * 10 : 0) + [0, 62, -38, 14][leg],
+        360 + (motion ? py * 6 : 0) + [0, -22, 16, -11][leg],
       ).setDisplaySize(
-        1310 + zoom * 26 + scale * 240,
-        738 + zoom * 15 + scale * 135,
+        1310 + zoom * 26 + scale * 240 + depth * 160,
+        738 + zoom * 15 + scale * 135 + depth * 90,
       );
       c.clearRect(0, 0, 1280, 720);
       c.fillStyle =
@@ -436,7 +711,11 @@ class Night extends Phaser.Scene {
           ? "#05062424"
           : mode === "end"
             ? "rgba(5,6,29," + (0.1 + zoom * 0.53) + ")"
-            : "#04062380";
+            : mode === "story"
+              ? "#040623a3"
+              : mode === "win"
+                ? "rgba(4,6,35," + (0.58 - 0.47 * Math.min(1, elapsed)) + ")"
+                : ["#04062390", "#13072987", "#02132c81", "#190b257c"][leg];
       c.fillRect(0, 0, 1280, 720);
       const t = motion ? clock : 1;
       if (motion) art.air(t);
@@ -444,28 +723,62 @@ class Night extends Phaser.Scene {
         art.flame(640, 151, t, 1.58);
         for (const x of [86, 207, 368, 1003, 1169])
           art.glow(x, 634 + Math.sin(t * 7 + x) * 3, 37);
+      } else if (mode === "story") {
+        art.city(chapterIndex, t, elapsed);
       } else if (mode === "end") {
         if (elapsed < 1) {
           c.save();
+          if (levels[last].mirrored) {
+            c.translate(1280, 0);
+            c.scale(-1, 1);
+          }
           c.globalAlpha = 1 - elapsed;
-          art.world(2, [], t, false, true);
+          art.world(last, [], t, false, true);
           c.restore();
         }
-        art.finale(book, elapsed);
-        if (elapsed > 2 && elapsed - last > 0.88) {
-          last = elapsed;
+        art.finale(book, elapsed, design);
+        if (elapsed > 2 && elapsed - lastBurst > 0.88) {
+          lastBurst = elapsed;
           sound(95, 0.32);
         }
       } else {
-        last = 0;
-        art.world(i, lines, t, guide && mode === "edit", mode === "win");
-        if (mode !== "win") art.flame(q.x, q.y, t);
+        lastBurst = 0;
+        const map = levels[chapterIndex];
+        const timer = document.getElementById("timer");
+        if (timer && map.limit)
+          timer.textContent =
+            "◷ " + Math.max(0, map.limit - flame.time).toFixed(1) + " s";
+        c.save();
+        if (map.mirrored) {
+          c.translate(1280, 0);
+          c.scale(-1, 1);
+        }
+        art.world(
+          chapterIndex,
+          lines,
+          t,
+          guide && mode === "edit",
+          mode === "win",
+          flame.hits,
+          mode === "edit" ? trail : [],
+          miss,
+          flame.time,
+          leg,
+        );
+        if (mode !== "win")
+          art.flame(
+            flame.x,
+            flame.y,
+            t,
+            0.55 + (0.45 * Math.max(0, flame.energy)) / 100,
+          );
         else
           art.glow(
             1135,
-            levels[i].floor.at(-1)![2] - 40,
+            levels[chapterIndex].floor.at(-1)![2] - 40,
             100 + Math.min(1, elapsed) * 220,
           );
+        c.restore();
       }
       layer.refresh();
       overlay.setVisible(true);
